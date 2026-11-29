@@ -1,0 +1,18 @@
+# Personal scan data and caches: never commit (they list your files)
+drives/
+.thumbs/
+data.json
+*.json.tmp
+
+# Build output
+macapp/build/
+dist/
+packaging/homebrew/media-cleanup.rb
+
+# macOS / editors
+.DS_Store
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+.claude/

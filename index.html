@@ -1,0 +1,1194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Media Cleanup</title>
+<style>
+:root {
+  --bg: #f6f6f4; --panel: #ffffff; --panel-2: #f0efeb; --line: #e2e0da; --text: #1c1b19;
+  --muted: #6b6860; --accent: #2f6fdb; --accent-soft: #e4edfc; --danger: #c43d2f;
+  --danger-soft: #fbe7e4; --ok: #2c8a4b; --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 16px rgba(0,0,0,.05);
+  --radius: 10px; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #151514; --panel: #1e1e1c; --panel-2: #262624; --line: #33322f; --text: #ecebe7;
+    --muted: #9b988f; --accent: #6a9cf0; --accent-soft: #1f2c44; --danger: #ef6b5c;
+    --danger-soft: #3a1f1b; --ok: #5cc27e; --shadow: 0 1px 2px rgba(0,0,0,.4), 0 4px 16px rgba(0,0,0,.3);
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; display: flex; flex-direction: column; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+
+header { display: flex; align-items: center; gap: 16px; padding: 12px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: -.01em; }
+.stats { color: var(--muted); font-size: 13px; }
+.pill { font-size: 12px; padding: 3px 9px; border-radius: 99px; background: var(--panel-2); color: var(--muted); border: 1px solid var(--line); }
+.pill.ro { color: #a86a00; background: #fff4dc; border-color: #f0dca8; }
+.pill.rw { color: var(--ok); }
+.pill.off { color: var(--danger); background: var(--danger-soft); }
+@media (prefers-color-scheme: dark) { .pill.ro { background: #3a2e12; border-color: #5a4718; color: #f0c060; } }
+.spacer { flex: 1; }
+
+.layout { flex: 1; display: flex; min-height: 0; }
+aside { width: 280px; flex-shrink: 0; border-right: 1px solid var(--line); background: var(--panel); overflow: auto; padding: 10px 6px 80px; }
+.tree-node { user-select: none; }
+.tree-row { display: flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.tree-row:hover { background: var(--panel-2); }
+.tree-row.active { background: var(--accent-soft); color: var(--accent); }
+.tree-row .tw { width: 14px; text-align: center; color: var(--muted); font-size: 10px; flex-shrink: 0; }
+.tree-row .nm { overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.tree-row .ct { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tree-row .sel-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--danger); flex-shrink: 0; }
+.tree-children { padding-left: 12px; }
+
+main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 18px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.search { flex: 1; min-width: 180px; max-width: 360px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 6px 11px; color: var(--muted); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.btn { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 8px; }
+.btn:hover { background: var(--panel-2); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+.btn:disabled { opacity: .45; cursor: default; }
+.crumb { padding: 8px 18px; color: var(--muted); font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.crumb b { color: var(--text); font-weight: 600; }
+.linkbtn { border: 0; background: none; color: var(--accent); padding: 0; }
+
+#content { flex: 1; overflow: auto; padding: 4px 18px 120px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; position: relative; cursor: pointer; box-shadow: var(--shadow); }
+.card.sel { outline: 2.5px solid var(--danger); outline-offset: -1px; }
+.card .th { aspect-ratio: 4/3; background: var(--panel-2); display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; overflow: hidden; }
+.card .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .meta { padding: 7px 9px; }
+.card .nm { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card .sub { font-size: 11.5px; color: var(--muted); display: flex; justify-content: space-between; }
+.card .ck { position: absolute; top: 7px; left: 7px; width: 22px; height: 22px; border-radius: 6px; background: rgba(255,255,255,.92); border: 1.5px solid rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; font-size: 13px; color: #fff; }
+.card.sel .ck { background: var(--danger); border-color: var(--danger); }
+.card .badge { position: absolute; top: 7px; right: 7px; font-size: 10.5px; padding: 2px 6px; border-radius: 5px; background: rgba(0,0,0,.6); color: #fff; text-transform: uppercase; letter-spacing: .03em; }
+
+table.list { width: 100%; border-collapse: collapse; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.list th, .list td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.list th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--panel-2); position: sticky; top: 0; }
+.list td.nm { max-width: 0; width: 45%; overflow: hidden; text-overflow: ellipsis; }
+.list td.fd { max-width: 0; width: 35%; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.list td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.list tr { cursor: pointer; }
+.list tr:hover td { background: var(--panel-2); }
+.list tr.sel td { background: var(--danger-soft); }
+.list input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--danger); }
+.kind { font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--panel-2); color: var(--muted); text-transform: uppercase; }
+
+.group { margin-bottom: 18px; }
+.group-h { display: flex; align-items: center; gap: 10px; margin: 14px 0 8px; flex-wrap: wrap; }
+.group-h .t { font-weight: 600; }
+.group-h .s { color: var(--muted); font-size: 12.5px; }
+.empty { color: var(--muted); padding: 60px 0; text-align: center; }
+.more { text-align: center; padding: 20px; color: var(--muted); }
+
+.bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 30px rgba(0,0,0,.18); border-radius: 14px; padding: 10px 12px 10px 18px; display: flex; gap: 10px; align-items: center; z-index: 20; max-width: calc(100vw - 32px); flex-wrap: wrap; }
+.bar .n { font-weight: 650; }
+.bar .sz { color: var(--danger); font-weight: 600; }
+.menu { position: relative; }
+.menu-pop { position: absolute; bottom: calc(100% + 8px); right: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 6px; min-width: 280px; display: none; }
+.menu-pop.open { display: block; }
+.menu-pop button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 8px 10px; border-radius: 7px; }
+.menu-pop button:hover { background: var(--panel-2); }
+.menu-pop small { display: block; color: var(--muted); font-size: 12px; }
+
+.modal { position: fixed; inset: 0; background: rgba(0,0,0,.72); display: none; z-index: 50; align-items: center; justify-content: center; padding: 24px; }
+.modal.open { display: flex; }
+.viewer { width: min(1100px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 10px; }
+.viewer .stage { background: #000; border-radius: 10px; display: flex; align-items: center; justify-content: center; min-height: 300px; max-height: calc(100vh - 170px); overflow: hidden; }
+.viewer .stage img, .viewer .stage video { max-width: 100%; max-height: calc(100vh - 170px); display: block; }
+.viewer .stage .msg { color: #bbb; padding: 40px; text-align: center; }
+.viewer .info { color: #eee; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.viewer .info .path { font-family: var(--mono); font-size: 12px; color: #bbb; word-break: break-all; flex: 1; min-width: 200px; }
+.viewer .btn { background: #2a2a2a; border-color: #444; color: #eee; }
+.viewer .btn.danger { background: var(--danger); border-color: var(--danger); }
+.dialog { background: var(--panel); border-radius: 14px; width: min(760px, 100%); max-height: calc(100vh - 48px); display: flex; flex-direction: column; box-shadow: var(--shadow); }
+.dialog h2 { margin: 0; font-size: 16px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
+.dialog .body { padding: 14px 20px; overflow: auto; flex: 1; }
+.dialog .foot { padding: 12px 20px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.rv-folder { font-weight: 600; margin: 12px 0 4px; font-size: 13px; }
+.rv-item { display: flex; gap: 10px; align-items: center; padding: 3px 0; font-size: 13px; }
+.rv-item .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-item .num { color: var(--muted); font-variant-numeric: tabular-nums; }
+.note { background: var(--panel-2); border-radius: 8px; padding: 10px 12px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.note code { font-family: var(--mono); font-size: 12px; color: var(--text); }
+.toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px; font-size: 13px; z-index: 60; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: 1; }
+.toast.has-action { pointer-events: auto; display: flex; gap: 12px; align-items: center; padding: 8px 8px 8px 14px; }
+.toast button { border: 0; border-radius: 6px; padding: 4px 10px; background: var(--accent); color: #fff; font-weight: 600; }
+.toast .x { background: transparent; color: inherit; opacity: .6; padding: 4px 6px; }
+.drives-view { position: fixed; inset: 0; top: 57px; background: var(--bg); z-index: 15; overflow: auto; padding: 28px 18px 40px; display: none; }
+.drives-view.open { display: block; }
+.drives-view h2 { font-size: 18px; margin: 0 0 4px; }
+.drives-view > p { color: var(--muted); margin: 0 0 18px; }
+.drive-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; max-width: 1100px; }
+.dcard { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.dcard.current { outline: 2px solid var(--accent); }
+.dcard .dn { font-weight: 650; font-size: 15px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.dcard .dm { color: var(--muted); font-size: 13px; }
+.dcard .acts { display: flex; gap: 8px; margin-top: 4px; flex-wrap: wrap; }
+.dcard .bar-use { height: 6px; border-radius: 3px; background: var(--panel-2); overflow: hidden; }
+.dup-tools { padding: 10px 0; border: 0; background: transparent; margin-bottom: 4px; }
+.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+.dup-summary { color: var(--muted); font-size: 13px; margin: 4px 0 10px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.dup-summary b { color: var(--text); }
+.card .drv { position: absolute; bottom: auto; top: 7px; right: 7px; font-size: 10.5px; padding: 2px 7px; border-radius: 5px; background: var(--accent); color: #fff; max-width: 70%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card .drv.off { background: #777; }
+.hashok { color: var(--ok); } .hashbad { color: var(--danger); }
+.brand-foot { color: var(--muted); font-size: 12.5px; margin-top: 28px; }
+.brand-foot a { color: var(--accent); text-decoration: none; }
+.dcard .bar-use span { display: block; height: 100%; background: var(--accent); }
+
+@media (max-width: 760px) {
+  aside { display: none; }
+  header { flex-wrap: wrap; padding: 10px 16px; }
+  .toolbar, .crumb { padding-left: 16px; padding-right: 16px; }
+  #content { padding: 4px 16px 140px; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  .bar { left: 8px; right: 8px; bottom: 8px; transform: none; padding: 8px 10px; gap: 6px; max-width: none; }
+  .bar > span:first-child { width: 100%; }
+  .bar .btn { padding: 5px 9px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Media Cleanup</h1>
+  <span class="stats" id="stats">Loading…</span>
+  <span class="spacer"></span>
+  <span class="pill" id="drivePill">Checking drive…</span>
+  <select id="driveSel" title="Choose drive"></select>
+  <button class="btn" id="rescanBtn" title="Scan this drive again">Rescan</button>
+  <button class="btn" id="dupBtn" title="Find copies of the same file on different drives">Duplicates</button>
+  <button class="btn" id="drivesBtn" title="Show all drives">Drives</button>
+</header>
+
+<div class="layout">
+  <aside id="tree"></aside>
+  <main>
+    <div class="toolbar">
+      <input class="search" id="q" type="search" placeholder="Search file or folder name…">
+      <div class="seg" id="kindSeg">
+        <button data-v="all" class="on">All</button><button data-v="image">Images</button><button data-v="video">Videos</button>
+      </div>
+      <div class="seg" id="modeSeg">
+        <button data-v="browse" class="on">Browse</button><button data-v="exact" title="Files with identical byte size">Same size</button><button data-v="title" title="Videos with the same cleaned-up title">Same title</button><button data-v="selected">Selected</button>
+      </div>
+      <select id="sort">
+        <option value="name">Name</option>
+        <option value="size-d">Largest first</option>
+        <option value="size-a">Smallest first</option>
+        <option value="date-d">Newest first</option>
+        <option value="date-a">Oldest first</option>
+      </select>
+      <select id="minSize" title="Minimum size">
+        <option value="0">Any size</option>
+        <option value="1e6">≥ 1 MB</option>
+        <option value="1e8">≥ 100 MB</option>
+        <option value="1e9">≥ 1 GB</option>
+        <option value="4e9">≥ 4 GB</option>
+      </select>
+      <div class="seg" id="viewSeg">
+        <button data-v="grid" class="on">Grid</button><button data-v="list">List</button>
+      </div>
+    </div>
+    <div class="crumb" id="crumb"></div>
+    <div id="content"></div>
+  </main>
+</div>
+
+<div class="bar" id="bar">
+  <span><span class="n" id="selN">0</span> selected · <span class="sz" id="selS">0 B</span> to free</span>
+  <button class="btn" id="selView">Select all shown</button>
+  <button class="btn" id="reviewBtn" disabled>Review</button>
+  <button class="btn" id="clearBtn" disabled>Clear</button>
+  <div class="menu">
+    <button class="btn primary" id="exportBtn" disabled>Export ▾</button>
+    <div class="menu-pop" id="exportMenu">
+      <button data-x="ps1">Windows delete script (.ps1)<small>Sends files to the Recycle Bin on a Windows PC</small></button>
+      <button data-x="sh">Mac delete script (.sh)<small>Moves files to Trash, once the drive is writable</small></button>
+      <button data-x="txt">File list (.txt)<small>Plain list of full paths</small></button>
+      <button data-x="json">Save selection (.json)<small>Reload it here later</small></button>
+    </div>
+  </div>
+  <button class="btn" id="loadBtn" title="Load a saved selection">Load…</button>
+  <input type="file" id="loadFile" accept=".json,application/json" hidden>
+</div>
+
+<div class="modal" id="viewerModal">
+  <div class="viewer">
+    <div class="stage" id="stage"></div>
+    <div class="info">
+      <button class="btn" id="vPrev">←</button>
+      <button class="btn" id="vNext">→</button>
+      <div class="path" id="vPath"></div>
+      <span id="vMeta"></span>
+      <button class="btn" id="vToggle">Select</button>
+      <button class="btn" id="vClose">Close (Esc)</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="reviewModal">
+  <div class="dialog">
+    <h2 id="rvTitle">Review selection</h2>
+    <div class="body" id="rvBody"></div>
+    <div class="foot">
+      <button class="btn" id="rvClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="howModal">
+  <div class="dialog">
+    <h2 id="howTitle">How to run the script</h2>
+    <div class="body" id="howBody"></div>
+    <div class="foot"><button class="btn primary" id="howClose">Got it</button></div>
+  </div>
+</div>
+
+<div class="drives-view" id="dupView">
+  <h2>Duplicates across drives</h2>
+  <p>Finds the same file stored on more than one scanned drive (and repeats within a drive). Selections are saved per drive. Open a drive afterwards to review and export its delete script.</p>
+  <div class="toolbar dup-tools">
+    <div class="seg" id="dupMatch"><button data-v="namesize" class="on" title="Same file name and identical size — very likely real copies">Same name + size</button><button data-v="size" title="Identical size only — must be confirmed with Check contents">Same size only</button><button data-v="title" title="Videos with the same cleaned-up name">Same title</button></div>
+    <div class="seg" id="dupKind"><button data-v="all" class="on">All</button><button data-v="image">Images</button><button data-v="video">Videos</button></div>
+    <label class="chk"><input type="checkbox" id="dupCross" checked> Only copies on 2+ drives</label>
+    <span class="spacer"></span>
+    <label class="chk">Keep copies on <select id="dupKeep"></select></label>
+    <button class="btn" id="dupKeepAll">Select the rest in all groups</button>
+    <button class="btn" id="dupCheckAll" title="Read a few MB of each file to confirm copies are identical (needs the drives connected)">Check all contents</button>
+  </div>
+  <div class="note" id="dupHint"></div>
+  <div class="dup-summary" id="dupSummary"></div>
+  <div id="dupBody"></div>
+</div>
+
+<div class="drives-view" id="drivesView">
+  <h2>Drives</h2>
+  <p>Pick a drive to browse. Scanning only reads the drive — nothing is changed.</p>
+  <div class="drive-cards" id="driveCards"></div>
+  <p class="brand-foot">Media Cleanup · free &amp; open source · by <a href="https://tnm-landing.vercel.app" target="_blank" rel="noopener">Tech Next Masters</a> ·
+    <a href="mailto:technextmaster@gmail.com">technextmaster@gmail.com</a> ·
+    <a href="https://wa.me/8801920820604" target="_blank" rel="noopener">WhatsApp</a> ·
+    <a href="https://github.com/mrkivan/media-cleanup" target="_blank" rel="noopener">GitHub</a></p>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const LAST_KEY = 'mediaCleanup.lastDrive';
+  const UI_KEY = 'mediaCleanup.ui.v1';
+  const PAGE = 240;
+
+  let DATA = null, ITEMS = [], BYPATH = new Map();
+  let selected = new Set();
+  let state = { kind: 'all', mode: 'browse', sort: 'name', view: 'grid', minSize: 0, folder: '', q: '' };
+  let shown = [];          // current flat list of items (for range select, viewer nav)
+  let rendered = 0;
+  let lastClicked = -1;
+  let viewerIdx = -1;
+  let info = { online: false, writable: false };
+  let DRIVES = [], driveName = '';
+  const scanning = new Map();   // drive name -> files found so far
+  const storeKey = () => 'mediaCleanup.selection.v1:' + driveName;
+
+  // ---------- utils ----------
+  const fmt = b => { if (b < 1024) return b + ' B'; const u = ['KB','MB','GB','TB']; let i = -1; do { b /= 1024; i++; } while (b >= 1024 && i < u.length - 1); return b.toFixed(b >= 100 ? 0 : 1) + ' ' + u[i]; };
+  const fdate = t => new Date(t * 1000).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  const esc = s => s.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+  const base = p => p.slice(p.lastIndexOf('/') + 1);
+  const dir = p => { const i = p.lastIndexOf('/'); return i < 0 ? '' : p.slice(0, i); };
+  const fileUrl = (p, d = driveName) => '/file?d=' + encodeURIComponent(d) + '&p=' + encodeURIComponent(p);
+  const thumbUrl = (p, d = driveName) => '/thumb?d=' + encodeURIComponent(d) + '&p=' + encodeURIComponent(p);
+  const toast = (msg, actionLabel, action) => {
+    const t = $('#toast');
+    t.innerHTML = ''; t.append(document.createTextNode(msg));
+    t.classList.toggle('has-action', !!action);
+    if (action) {
+      const b = document.createElement('button'); b.textContent = actionLabel;
+      b.onclick = () => { t.classList.remove('show'); action(); };
+      const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Dismiss';
+      x.onclick = () => t.classList.remove('show');
+      t.append(b, x);
+    }
+    t.classList.add('show'); clearTimeout(t._h);
+    t._h = setTimeout(() => t.classList.remove('show'), action ? 9000 : 2200);
+  };
+  const save = () => { try { { if (driveName) localStorage.setItem(storeKey(), JSON.stringify([...selected])); }; } catch {} };
+  const saveUI = () => { try { localStorage.setItem(UI_KEY, JSON.stringify({ kind: state.kind, sort: state.sort, view: state.view, minSize: state.minSize })); } catch {} };
+
+  const JUNK = new Set('480p 576p 720p 1080p 2160p 4k uhd hd x264 x265 h264 h265 hevc avc bluray blu ray brrip bdrip webrip web dl webdl hdrip dvdrip dvdscr hdtv hdcam cam aac aac2 ac3 dd5 dts 5 1 2 0 yify yts rarbg 10bit 8bit mkv mp4 avi extended unrated remastered proper repack dual audio eng english hindi bangla esub esubs subs'.split(' '));
+  const titleKey = p => {
+    let s = base(p).replace(/\.[^.]+$/, '').toLowerCase().replace(/[\[\](){}._\-+,]/g, ' ');
+    const words = s.split(/\s+/).filter(w => w && !JUNK.has(w));
+    return words.join(' ');
+  };
+
+  // ---------- drives ----------
+  async function fetchDrives() {
+    DRIVES = await fetch('/api/drives').then(r => r.json());
+    fillDriveSel();
+    return DRIVES;
+  }
+  function fillDriveSel() {
+    const sel = $('#driveSel');
+    sel.innerHTML = (driveName ? '' : '<option value="">Choose a drive…</option>') +
+      DRIVES.map(d => `<option value="${esc(d.name)}">${esc(d.name)}${d.online ? '' : ' (not connected)'}${d.scan ? '' : ' · not scanned'}</option>`).join('');
+    sel.value = driveName;
+    $('#rescanBtn').disabled = !driveName || !(DRIVES.find(d => d.name === driveName) || {}).online || scanning.has(driveName);
+  }
+  const fsName = fs => ({ ntfs: 'NTFS', exfat: 'exFAT', msdos: 'FAT32', apfs: 'APFS', hfs: 'Mac OS Extended' }[fs] || fs || '');
+
+  async function init() {
+    try { Object.assign(state, JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch {}
+    await fetchDrives();
+    onlineBefore = new Set(DRIVES.filter(d => d.online).map(d => d.name));
+    let want = decodeURIComponent((location.hash.match(/drive=([^&]+)/) || [])[1] || '');
+    if (!want) { try { want = localStorage.getItem(LAST_KEY) || ''; } catch {} }
+    const pick = DRIVES.find(d => d.name === want && d.scan) || DRIVES.find(d => d.scan && d.online) || DRIVES.find(d => d.scan);
+    if (pick) await openDrive(pick.name); else showDrives();
+  }
+
+  async function openDrive(name) {
+    const d = DRIVES.find(x => x.name === name);
+    if (!d) return;
+    if (!d.scan) { if (d.online) startScan(name); showDrives(); return; }
+    driveName = name; info = d;
+    try { localStorage.setItem(LAST_KEY, name); } catch {}
+    history.replaceState(null, '', '#drive=' + encodeURIComponent(name));
+    hideDrives();
+    $('#dupView').classList.remove('open');
+    closeViewer();
+    $('#content').innerHTML = '<div class="empty">Loading…</div>';
+    const data = await fetch('/api/data?d=' + encodeURIComponent(name)).then(r => r.json());
+    DATA = data;
+    ITEMS = data.items.map((it, idx) => ({ ...it, i: idx, name: base(it.p), dir: dir(it.p), lc: it.p.toLowerCase() }));
+    BYPATH = new Map(ITEMS.map(it => [it.p, it]));
+    try { selected = new Set(JSON.parse(localStorage.getItem(storeKey()) || '[]')); } catch { selected = new Set(); }
+    selected = new Set([...selected].filter(p => BYPATH.has(p)));   // drop files no longer on the drive
+    selCache.clear();
+    state.folder = ''; openNodes.clear(); openNodes.add('');
+    const imgs = ITEMS.filter(x => x.k === 'image').length;
+    const tot = ITEMS.reduce((a, x) => a + x.s, 0);
+    $('#stats').textContent = `${imgs.toLocaleString()} images · ${(ITEMS.length - imgs).toLocaleString()} videos · ${fmt(tot)} · scanned ${fdate(data.scanned)}`;
+    updatePill();
+    fillDriveSel();
+    syncControls();
+    buildTree();
+    render();
+    updateBar();
+  }
+
+  function updatePill() {
+    const pill = $('#drivePill');
+    if (!driveName) { pill.textContent = 'No drive open'; pill.className = 'pill'; return; }
+    if (!info.online) { pill.textContent = 'Not connected · previews unavailable'; pill.className = 'pill off'; }
+    else if (!info.writable) { pill.textContent = `Read-only${info.fs ? ' (' + fsName(info.fs) + ')' : ''}`; pill.className = 'pill ro'; }
+    else { pill.textContent = `Writable${info.fs ? ' (' + fsName(info.fs) + ')' : ''}`; pill.className = 'pill rw'; }
+  }
+
+  // ---------- watch for drives being plugged in / unplugged ----------
+  let onlineBefore = null;      // Set of drive names connected at the last check
+  async function watchDrives() {
+    let list;
+    try { list = await fetch('/api/drives', { cache: 'no-store' }).then(r => r.json()); } catch { return; }
+    const now = new Set(list.filter(d => d.online).map(d => d.name));
+    if (onlineBefore === null) { onlineBefore = now; return; }
+    const added = [...now].filter(n => !onlineBefore.has(n));
+    const removed = [...onlineBefore].filter(n => !now.has(n));
+    onlineBefore = now;
+    if (!added.length && !removed.length) return;
+    DRIVES = list;
+    fillDriveSel();
+    if ($('#drivesView').classList.contains('open')) renderDriveCards();
+
+    if (driveName && (added.includes(driveName) || removed.includes(driveName))) {
+      info = DRIVES.find(d => d.name === driveName) || { online: false, writable: false };
+      updatePill();
+      if (removed.includes(driveName)) {
+        closeViewer();
+        toast(`${driveName} was unplugged. You can still browse and select from the saved scan.`);
+      } else {
+        toast(`${driveName} is connected again. Previews are back.`);
+        render();   // reload thumbnails
+      }
+    }
+    for (const name of added) {
+      if (name === driveName) continue;
+      const d = DRIVES.find(x => x.name === name);
+      if (!d) continue;
+      if (d.scan) toast(`Drive "${name}" connected.`, 'Open', () => openDrive(name));
+      else toast(`New drive "${name}" connected.`, 'Scan it', () => { startScan(name); showDrives(); });
+    }
+    for (const name of removed) if (name !== driveName) toast(`Drive "${name}" was unplugged.`);
+  }
+  setInterval(watchDrives, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) watchDrives(); });
+
+  function showDrives() { $('#dupView').classList.remove('open'); renderDriveCards(); $('#drivesView').classList.add('open'); }
+  function hideDrives() { $('#drivesView').classList.remove('open'); }
+  function renderDriveCards() {
+    if (!DRIVES.length) { $('#driveCards').innerHTML = '<div class="empty">No external drives found. Plug one in and click Drives again.</div>'; return; }
+    $('#driveCards').innerHTML = DRIVES.map(d => {
+      const used = d.total ? (d.total - d.free) / d.total : 0;
+      const status = !d.online ? '<span class="pill off">Not connected</span>'
+        : d.writable ? `<span class="pill rw">Writable · ${esc(fsName(d.fs))}</span>` : `<span class="pill ro">Read-only · ${esc(fsName(d.fs))}</span>`;
+      const sc = d.scan;
+      const scanLine = scanning.has(d.name) ? `Scanning… ${scanning.get(d.name).toLocaleString()} media files found`
+        : sc ? `${sc.images.toLocaleString()} images · ${sc.videos.toLocaleString()} videos · ${fmt(sc.bytes)}<br>Scanned ${fdate(sc.scanned)}` : 'Not scanned yet';
+      return `<div class="dcard ${d.name === driveName ? 'current' : ''}">
+        <div class="dn">${esc(d.name)} ${status}</div>
+        ${d.total ? `<div class="bar-use"><span style="width:${(used * 100).toFixed(1)}%"></span></div><div class="dm">${fmt(d.total - d.free)} used of ${fmt(d.total)} · ${fmt(d.free)} free</div>` : ''}
+        <div class="dm">${scanLine}</div>
+        <div class="acts">
+          ${sc ? `<button class="btn primary" data-open="${esc(d.name)}">${d.name === driveName ? 'Back to browsing' : 'Open'}</button>` : ''}
+          ${d.online ? `<button class="btn" data-scan="${esc(d.name)}" ${scanning.has(d.name) ? 'disabled' : ''}>${sc ? 'Rescan' : 'Scan drive'}</button>` : ''}
+        </div></div>`;
+    }).join('');
+  }
+  $('#driveCards').addEventListener('click', e => {
+    const o = e.target.closest('[data-open]'); if (o) { openDrive(o.dataset.open); return; }
+    const s = e.target.closest('[data-scan]'); if (s) startScan(s.dataset.scan);
+  });
+  $('#drivesBtn').onclick = async () => {
+    if ($('#drivesView').classList.contains('open') && DATA) { hideDrives(); return; }
+    await fetchDrives(); showDrives();
+  };
+  $('#driveSel').onchange = e => { if (e.target.value) openDrive(e.target.value); };
+  $('#rescanBtn').onclick = () => { if (driveName) startScan(driveName); };
+
+  async function startScan(name) {
+    if (scanning.has(name)) return;
+    const r = await fetch('/api/scan?d=' + encodeURIComponent(name), { method: 'POST' }).then(r => r.json()).catch(() => ({ ok: false }));
+    if (!r.ok) { toast(`Can't scan ${name}: ${r.message || 'error'}`); return; }
+    scanning.set(name, 0); fillDriveSel(); renderDriveCards();
+    toast(`Scanning ${name}…`);
+    const poll = async () => {
+      const st = await fetch('/api/scan-status?d=' + encodeURIComponent(name)).then(r => r.json()).catch(() => ({ running: false, error: 'lost connection' }));
+      if (st.running) { scanning.set(name, st.count || 0); renderDriveCards(); if (name === driveName) $('#stats').textContent = `Rescanning… ${(st.count || 0).toLocaleString()} files found`; setTimeout(poll, 800); return; }
+      scanning.delete(name);
+      await fetchDrives();
+      if (st.error) { toast(`Scan failed: ${st.error}`); renderDriveCards(); return; }
+      toast(`${name}: ${st.summary.images.toLocaleString()} images, ${st.summary.videos.toLocaleString()} videos`);
+      if (name === driveName || !DATA) openDrive(name); else renderDriveCards();
+    };
+    setTimeout(poll, 600);
+  }
+
+  function syncControls() {
+    for (const [id, key] of [['#kindSeg','kind'],['#modeSeg','mode'],['#viewSeg','view']])
+      $(id).querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === state[key]));
+    $('#sort').value = state.sort;
+    $('#minSize').value = String(state.minSize);
+  }
+
+  // ---------- folder tree ----------
+  let TREE;
+  function buildTree() {
+    TREE = { name: DATA.label, path: '', kids: new Map(), n: 0, s: 0 };
+    for (const it of ITEMS) {
+      if (!passKind(it) || it.s < state.minSize) continue;
+      let node = TREE; node.n++; node.s += it.s;
+      if (!it.dir) continue;
+      let acc = '';
+      for (const part of it.dir.split('/')) {
+        acc = acc ? acc + '/' + part : part;
+        if (!node.kids.has(part)) node.kids.set(part, { name: part, path: acc, kids: new Map(), n: 0, s: 0 });
+        node = node.kids.get(part); node.n++; node.s += it.s;
+      }
+    }
+    renderTree();
+  }
+  const openNodes = new Set(['']);
+  function selInFolder(path) {
+    const pre = path ? path + '/' : '';
+    for (const p of selected) if (p.startsWith(pre)) return true;
+    return false;
+  }
+  function renderTree() {
+    const out = [];
+    const walk = (node, depth) => {
+      const hasKids = node.kids.size > 0;
+      const open = openNodes.has(node.path);
+      out.push(`<div class="tree-node"><div class="tree-row ${state.folder === node.path ? 'active' : ''}" data-path="${esc(node.path)}">
+        <span class="tw" data-tw="1">${hasKids ? (open ? '▾' : '▸') : ''}</span>
+        <span class="nm" title="${esc(node.path || node.name)}">${esc(node.name)}</span>
+        ${selInFolder(node.path) ? '<span class="sel-dot" title="Has selected files"></span>' : ''}
+        <span class="ct">${node.n.toLocaleString()} · ${fmt(node.s)}</span></div>`);
+      if (hasKids && open) {
+        out.push('<div class="tree-children">');
+        [...node.kids.values()].sort((a, b) => a.name.localeCompare(b.name)).forEach(k => walk(k, depth + 1));
+        out.push('</div>');
+      }
+      out.push('</div>');
+    };
+    walk(TREE, 0);
+    $('#tree').innerHTML = out.join('');
+  }
+  $('#tree').addEventListener('click', e => {
+    const row = e.target.closest('.tree-row'); if (!row) return;
+    const path = row.dataset.path;
+    if (e.target.dataset.tw) { openNodes.has(path) ? openNodes.delete(path) : openNodes.add(path); renderTree(); return; }
+    state.folder = path; openNodes.add(path);
+    renderTree(); render();
+  });
+
+  // ---------- filtering ----------
+  const passKind = it => state.kind === 'all' || it.k === state.kind;
+  function filtered() {
+    const pre = state.folder ? state.folder + '/' : '';
+    const q = state.q.trim().toLowerCase();
+    const terms = q ? q.split(/\s+/) : [];
+    return ITEMS.filter(it =>
+      passKind(it) && it.s >= state.minSize &&
+      (!pre || it.p.startsWith(pre)) &&
+      (!terms.length || terms.every(t => it.lc.includes(t))) &&
+      (state.mode !== 'selected' || selected.has(it.p))
+    );
+  }
+  function sortItems(arr) {
+    const by = {
+      'name': (a, b) => a.lc < b.lc ? -1 : a.lc > b.lc ? 1 : 0,
+      'size-d': (a, b) => b.s - a.s, 'size-a': (a, b) => a.s - b.s,
+      'date-d': (a, b) => b.m - a.m, 'date-a': (a, b) => a.m - b.m,
+    }[state.sort];
+    return arr.sort(by);
+  }
+  function groups(list) {
+    const map = new Map();
+    for (const it of list) {
+      let key;
+      if (state.mode === 'exact') { if (it.s < 10240) continue; key = it.e + ':' + it.s; }
+      else { if (it.k !== 'video') continue; key = titleKey(it.p); if (key.length < 3) continue; }
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(it);
+    }
+    const gs = [...map.entries()].filter(([, v]) => v.length > 1).map(([key, v]) => ({ key, items: sortItems(v.slice()), wasted: v.reduce((a, x) => a + x.s, 0) - Math.max(...v.map(x => x.s)) }));
+    gs.sort((a, b) => b.wasted - a.wasted);
+    return gs;
+  }
+
+  // ---------- rendering ----------
+  let io = null, thumbIO = null;
+  function render() {
+    const list = filtered();
+    const content = $('#content');
+    content.scrollTop = 0;
+    rendered = 0; lastClicked = -1;
+    if (io) io.disconnect();
+    const folderLabel = state.folder ? esc(state.folder) : esc(DATA.label) + ' (all folders)';
+    let crumb = `<span>Folder: <b>${folderLabel}</b></span>`;
+    if (state.folder) crumb += `<button class="linkbtn" id="clrFolder">Show all folders</button>`;
+
+    if (state.mode === 'exact' || state.mode === 'title') {
+      const gs = groups(list);
+      shown = gs.flatMap(g => g.items);
+      const wasted = gs.reduce((a, g) => a + g.wasted, 0);
+      crumb += `<span>· <b>${gs.length.toLocaleString()}</b> groups · up to <b>${fmt(wasted)}</b> reclaimable</span>`;
+      if (gs.length) crumb += `<button class="btn" id="autoAll">Keep largest in every group, select the rest</button>`;
+      $('#crumb').innerHTML = crumb;
+      const hint = state.mode === 'exact'
+        ? 'Files with exactly the same byte size — almost always identical copies. Check a preview before deleting.'
+        : 'Videos whose cleaned-up names match (quality tags like 720p/x264 removed). Often the same movie in two qualities — compare before deleting.';
+      if (!gs.length) { content.innerHTML = `<div class="note">${hint}</div><div class="empty">No duplicate groups in this view.</div>`; return; }
+      content.innerHTML = `<div class="note">${hint}</div>` + gs.slice(0, 400).map((g, gi) => {
+        const head = state.mode === 'exact' ? `${g.items.length} files · ${fmt(g.items[0].s)} each` : `“${esc(g.key)}” · ${g.items.length} files`;
+        return `<div class="group" data-g="${gi}"><div class="group-h"><span class="t">${head}</span><span class="s">${fmt(g.wasted)} reclaimable</span>
+          <button class="btn" data-keep="${gi}">Keep largest, select rest</button></div>${itemsHTML(g.items, shown.indexOf(g.items[0]))}</div>`;
+      }).join('') + (gs.length > 400 ? `<div class="more">Showing the 400 biggest groups of ${gs.length}. Narrow by folder to see more.</div>` : '');
+      content._groups = gs;
+      observeThumbs();
+      bindCrumb();
+      return;
+    }
+
+    shown = sortItems(list);
+    const sz = shown.reduce((a, x) => a + x.s, 0);
+    crumb += `<span>· <b>${shown.length.toLocaleString()}</b> files · ${fmt(sz)}</span>`;
+    if (state.q) crumb += `<span>· matching “${esc(state.q)}”</span>`;
+    $('#crumb').innerHTML = crumb;
+    bindCrumb();
+    if (!shown.length) { content.innerHTML = `<div class="empty">${state.mode === 'selected' ? 'Nothing selected yet.' : 'No files match.'}</div>`; return; }
+    content.innerHTML = state.view === 'grid' ? '<div class="grid" id="items"></div>' : listShell();
+    renderMore();
+  }
+  function bindCrumb() {
+    const c = $('#clrFolder'); if (c) c.onclick = () => { state.folder = ''; renderTree(); render(); };
+    const a = $('#autoAll'); if (a) a.onclick = () => {
+      const gs = $('#content')._groups; let n = 0;
+      gs.forEach(g => { const keep = g.items.reduce((m, x) => x.s > m.s ? x : m, g.items[0]); g.items.forEach(x => { if (x !== keep && !selected.has(x.p)) { selected.add(x.p); n++; } }); });
+      save(); refreshSel(); toast(`Selected ${n} extra copies`);
+    };
+  }
+  const listShell = () => `<table class="list"><thead><tr><th style="width:30px"></th><th>Name</th><th>Folder</th><th></th><th class="num">Size</th><th class="num">Modified</th></tr></thead><tbody id="items"></tbody></table>`;
+
+  function itemsHTML(arr, offset) {
+    if (state.view === 'list' && state.mode !== 'exact' && state.mode !== 'title') return arr.map((it, j) => rowHTML(it, offset + j)).join('');
+    return '<div class="grid">' + arr.map((it, j) => cardHTML(it, offset + j)).join('') + '</div>';
+  }
+  function cardHTML(it, idx) {
+    const sel = selected.has(it.p);
+    return `<div class="card ${sel ? 'sel' : ''}" data-idx="${idx}" title="${esc(it.p)}">
+      <div class="th" data-thumb="${esc(it.p)}">${it.e.toUpperCase()}</div>
+      <span class="ck" data-ck="1">${sel ? '✓' : ''}</span>
+      ${it.k === 'video' ? `<span class="badge">${esc(it.e)}</span>` : ''}
+      <div class="meta"><div class="nm">${esc(it.name)}</div><div class="sub"><span>${fmt(it.s)}</span><span>${fdate(it.m)}</span></div>
+      ${state.mode === 'exact' || state.mode === 'title' || !state.folder ? `<div class="sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.dir || '/')}</span></div>` : ''}</div>
+    </div>`;
+  }
+  function rowHTML(it, idx) {
+    const sel = selected.has(it.p);
+    return `<tr class="${sel ? 'sel' : ''}" data-idx="${idx}"><td><input type="checkbox" data-ck="1" ${sel ? 'checked' : ''}></td>
+      <td class="nm" title="${esc(it.name)}">${esc(it.name)}</td><td class="fd" title="${esc(it.dir)}">${esc(it.dir || '/')}</td>
+      <td><span class="kind">${esc(it.e)}</span></td><td class="num">${fmt(it.s)}</td><td class="num">${fdate(it.m)}</td></tr>`;
+  }
+  function renderMore() {
+    const host = $('#items'); if (!host) return;
+    const next = shown.slice(rendered, rendered + PAGE);
+    host.insertAdjacentHTML('beforeend', next.map((it, j) => state.view === 'grid' ? cardHTML(it, rendered + j) : rowHTML(it, rendered + j)).join(''));
+    rendered += next.length;
+    let s = $('#sentinel'); if (s) s.remove();
+    if (rendered < shown.length) {
+      $('#content').insertAdjacentHTML('beforeend', `<div class="more" id="sentinel">Loading more… (${rendered.toLocaleString()} of ${shown.length.toLocaleString()})</div>`);
+      io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); renderMore(); } }, { root: $('#content'), rootMargin: '600px' });
+      io.observe($('#sentinel'));
+    }
+    observeThumbs();
+  }
+  function observeThumbs() {
+    if (!info.online) return;
+    if (!thumbIO) thumbIO = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting || !info.online) return;
+      const el = e.target; thumbIO.unobserve(el);
+      const img = new Image(); img.alt = ''; img.decoding = 'async';
+      img.onload = () => { el.textContent = ''; el.appendChild(img); };
+      img.onerror = () => { el.textContent = el.textContent + ' · no preview'; };
+      img.src = thumbUrl(el.dataset.thumb);
+    }), { root: $('#content'), rootMargin: '300px' });
+    document.querySelectorAll('[data-thumb]:not([data-obs])').forEach(el => { el.dataset.obs = 1; thumbIO.observe(el); });
+  }
+
+  // ---------- selection ----------
+  function toggle(idx, shift) {
+    const it = shown[idx]; if (!it) return;
+    if (shift && lastClicked >= 0) {
+      const [a, b] = [Math.min(lastClicked, idx), Math.max(lastClicked, idx)];
+      const target = !selected.has(it.p);
+      for (let k = a; k <= b; k++) target ? selected.add(shown[k].p) : selected.delete(shown[k].p);
+    } else {
+      selected.has(it.p) ? selected.delete(it.p) : selected.add(it.p);
+    }
+    lastClicked = idx;
+    save(); refreshSel();
+  }
+  function refreshSel() {
+    document.querySelectorAll('[data-idx]').forEach(el => {
+      const it = shown[+el.dataset.idx]; if (!it) return;
+      const on = selected.has(it.p);
+      el.classList.toggle('sel', on);
+      const ck = el.querySelector('[data-ck]');
+      if (ck) { if (ck.type === 'checkbox') ck.checked = on; else ck.textContent = on ? '✓' : ''; }
+    });
+    updateBar(); renderTree();
+    if (viewerIdx >= 0) updateViewerBtn();
+  }
+  function updateBar() {
+    let s = 0; for (const p of selected) s += BYPATH.get(p)?.s || 0;
+    $('#selN').textContent = selected.size.toLocaleString();
+    $('#selS').textContent = fmt(s);
+    const none = selected.size === 0;
+    $('#reviewBtn').disabled = $('#clearBtn').disabled = $('#exportBtn').disabled = none;
+  }
+
+  // Selection for any drive (the open drive uses `selected`; others are read from storage)
+  const selCache = new Map();
+  const itemDrive = it => it.d || driveName;
+  function selFor(d) {
+    if (d === driveName) return selected;
+    if (!selCache.has(d)) {
+      let set; try { set = new Set(JSON.parse(localStorage.getItem('mediaCleanup.selection.v1:' + d) || '[]')); } catch { set = new Set(); }
+      selCache.set(d, set);
+    }
+    return selCache.get(d);
+  }
+  function saveFor(d) {
+    if (d === driveName) return save();
+    try { localStorage.setItem('mediaCleanup.selection.v1:' + d, JSON.stringify([...selFor(d)])); } catch {}
+  }
+  const isSel = it => selFor(itemDrive(it)).has(it.p);
+  function setSel(it, on) { const set = selFor(itemDrive(it)); on ? set.add(it.p) : set.delete(it.p); saveFor(itemDrive(it)); }
+  const driveOnline = d => !!(DRIVES.find(x => x.name === d) || {}).online;
+  function afterSelChange() { if (driveName) refreshSel(); if ($('#dupView').classList.contains('open')) refreshDupSel(); }
+
+  $('#content').addEventListener('click', e => {
+    const keep = e.target.closest('[data-keep]');
+    if (keep) {
+      const g = $('#content')._groups[+keep.dataset.keep];
+      const best = g.items.reduce((m, x) => x.s > m.s ? x : m, g.items[0]);
+      g.items.forEach(x => x === best ? selected.delete(x.p) : selected.add(x.p));
+      save(); refreshSel(); return;
+    }
+    const el = e.target.closest('[data-idx]'); if (!el) return;
+    const idx = +el.dataset.idx;
+    if (e.target.closest('[data-ck]') || e.shiftKey || e.metaKey || e.ctrlKey) { toggle(idx, e.shiftKey); return; }
+    openViewer(idx, shown);
+  });
+
+  // ---------- viewer ----------
+  const PLAYABLE = new Set(['mp4', 'm4v', 'mov', 'webm', 'mkv']);
+  let viewList = [];
+  function openViewer(idx, list) {
+    viewList = list; viewerIdx = idx; showViewer(); $('#viewerModal').classList.add('open');
+  }
+  function showViewer() {
+    const it = viewList[viewerIdx]; if (!it) return;
+    const d = itemDrive(it);
+    const st = $('#stage');
+    st.innerHTML = '';
+    if (!driveOnline(d)) st.innerHTML = '<div class="msg">Drive not connected.</div>';
+    else if (it.k === 'image') st.innerHTML = `<img src="${fileUrl(it.p, d)}" alt="">`;
+    else if (PLAYABLE.has(it.e)) {
+      st.innerHTML = `<video src="${fileUrl(it.p, d)}" controls autoplay muted playsinline></video>`;
+      const v = st.querySelector('video');
+      v.onerror = () => { st.innerHTML = `<div class="msg"><img src="${thumbUrl(it.p, d)}" style="max-width:100%;border-radius:6px" alt=""><br>This browser can't play this file's codec. Frame shown instead.</div>`; };
+    } else st.innerHTML = `<div class="msg"><img src="${thumbUrl(it.p, d)}" style="max-width:100%;border-radius:6px" alt="" onerror="this.remove()"><br>.${esc(it.e)} can't play in a browser — frame preview shown.</div>`;
+    $('#vPath').textContent = (it.d ? it.d + ': ' : '') + it.p;
+    $('#vMeta').textContent = `${fmt(it.s)} · ${fdate(it.m)} · ${viewerIdx + 1}/${viewList.length}`;
+    updateViewerBtn();
+  }
+  function viewerToggle() { const it = viewList[viewerIdx]; if (!it) return; setSel(it, !isSel(it)); afterSelChange(); }
+  function updateViewerBtn() {
+    const it = viewList[viewerIdx]; const on = it && isSel(it);
+    const b = $('#vToggle'); b.textContent = on ? 'Selected ✓ (S)' : 'Select for deletion (S)'; b.classList.toggle('danger', on);
+  }
+  function closeViewer() { $('#stage').innerHTML = ''; $('#viewerModal').classList.remove('open'); viewerIdx = -1; }
+  $('#vClose').onclick = closeViewer;
+  $('#vPrev').onclick = () => { if (viewerIdx > 0) { viewerIdx--; showViewer(); } };
+  $('#vNext').onclick = () => { if (viewerIdx < viewList.length - 1) { viewerIdx++; showViewer(); } };
+  $('#vToggle').onclick = viewerToggle;
+  $('#viewerModal').addEventListener('click', e => { if (e.target.id === 'viewerModal') closeViewer(); });
+  document.addEventListener('keydown', e => {
+    if (e.target.matches('input, select')) return;
+    if (e.key === 'Escape') { closeViewer(); closeAll(); return; }
+    if (viewerIdx < 0) return;
+    if (e.key === 'ArrowLeft') $('#vPrev').click();
+    else if (e.key === 'ArrowRight') $('#vNext').click();
+    else if (e.key.toLowerCase() === 's') { e.preventDefault(); viewerToggle(); }
+  });
+
+  // ---------- duplicates across drives ----------
+  const dupState = { match: 'namesize', kind: 'all', cross: true, limit: 200 };
+  const verified = new Map();   // group key -> true (identical) / false (different), from Check contents
+  let ALL = [], dupGroups = [], dupFlat = [], dupLoadedAt = '';
+  async function openDups() {
+    hideDrives();
+    $('#dupView').classList.add('open');
+    $('#dupBody').innerHTML = '<div class="empty">Loading all scanned drives…</div>';
+    await fetchDrives();
+    const scanned = DRIVES.filter(d => d.scan);
+    const stamp = scanned.map(d => d.name + d.scan.scanned).join('|');
+    if (stamp !== dupLoadedAt) {
+      const datas = await Promise.all(scanned.map(d => fetch('/api/data?d=' + encodeURIComponent(d.name)).then(r => r.json()).catch(() => null)));
+      ALL = [];
+      datas.forEach((data, i) => { if (data) data.items.forEach(it => ALL.push({ ...it, d: scanned[i].name, name: base(it.p), dir: dir(it.p) })); });
+      dupLoadedAt = stamp;
+    }
+    $('#dupKeep').innerHTML = scanned.map(d => `<option value="${esc(d.name)}">${esc(d.name)}</option>`).join('');
+    if (driveName && scanned.some(d => d.name === driveName)) $('#dupKeep').value = driveName;
+    dupState.limit = 200;
+    renderDups();
+  }
+  function buildDupGroups() {
+    const map = new Map();
+    for (const it of ALL) {
+      if (dupState.kind !== 'all' && it.k !== dupState.kind) continue;
+      let key;
+      if (dupState.match === 'namesize') { if (it.s < 1024) continue; key = 'n:' + it.s + ':' + it.name.toLowerCase(); }
+      else if (dupState.match === 'size') { if (it.s < 10240) continue; key = 's:' + it.e + ':' + it.s; }
+      else { if (it.k !== 'video') continue; key = 't:' + titleKey(it.p); if (key.length < 5) continue; }
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(it);
+    }
+    const gs = [];
+    for (const [key, items] of map) {
+      if (items.length < 2) continue;
+      const drives = new Set(items.map(x => x.d));
+      if (dupState.cross && drives.size < 2) continue;
+      items.sort((a, b) => b.s - a.s || a.d.localeCompare(b.d));
+      gs.push({ key, items, drives: [...drives], wasted: items.reduce((a, x) => a + x.s, 0) - items[0].s,
+                needsCheck: dupState.match !== 'namesize' });
+    }
+    gs.sort((a, b) => b.wasted - a.wasted);
+    return gs;
+  }
+  function renderDups() {
+    const scannedCount = DRIVES.filter(d => d.scan).length;
+    dupGroups = buildDupGroups();
+    const showG = dupGroups.slice(0, dupState.limit);
+    dupFlat = showG.flatMap(g => g.items);
+    const wasted = dupGroups.reduce((a, g) => a + g.wasted, 0);
+    let note = '';
+    if (scannedCount < 2) note = `<div class="note">Only ${scannedCount} drive is scanned. Plug in and scan another drive to find copies across drives. Untick “Only copies on 2+ drives” to see repeats within this drive.</div>`;
+    let off = 0;
+    $('#dupBody').innerHTML = note + (dupGroups.length ? showG.map((g, gi) => {
+      const head = dupState.match === 'title' ? `“${esc(g.key.slice(2))}” · ${g.items.length} files`
+        : dupState.match === 'namesize' ? `${esc(g.items[0].name)} · ${g.items.length} copies · ${fmt(g.items[0].s)} each`
+        : `${g.items.length} files · ${fmt(g.items[0].s)} each`;
+      const v = verified.get(g.key);
+      const locked = g.needsCheck && v !== true;
+      const html = `<div class="group"><div class="group-h"><span class="t">${head}</span>
+        <span class="s">on ${g.drives.map(esc).join(', ')} · ${fmt(g.wasted)} reclaimable</span>
+        ${g.drives.map(d => `<button class="btn" data-gkeep="${gi}" data-drive="${esc(d)}" ${locked ? 'disabled title="Check contents first — these files only share a size"' : ''}>Keep on ${esc(d)}</button>`).join('')}
+        <button class="btn" data-gcheck="${gi}" title="Read a few MB of each file to confirm they are identical">Check contents</button>
+        <span class="s" data-gres="${gi}">${v === true ? '<span class="hashok">Verified identical</span>' : v === false ? '<span class="hashbad">Contents differ — not copies</span>' : g.needsCheck ? 'Unverified — names differ' : ''}</span></div>
+        <div class="grid">${g.items.map((it, j) => dupCard(it, off + j)).join('')}</div></div>`;
+      off += g.items.length;
+      return html;
+    }).join('') + (dupGroups.length > dupState.limit ? `<div class="more"><button class="btn" id="dupMore">Show more groups (${(dupGroups.length - dupState.limit).toLocaleString()} left)</button></div>` : '')
+      : '<div class="empty">No duplicates found with these settings.</div>');
+    $('#dupHint').innerHTML = {
+      namesize: 'Same file name and identical size — very likely real copies. Use <b>Check contents</b> to be certain when both drives are connected.',
+      size: '<b>Same size only.</b> Different files can share a size by coincidence, so Keep buttons unlock only after <b>Check contents</b> confirms the files are identical.',
+      title: 'Videos whose names match once quality tags (720p, x264…) are removed — often the same movie in two qualities. Compare before deleting.' }[dupState.match];
+    refreshDupSummary(wasted);
+    observeDupThumbs();
+  }
+  function dupCard(it, idx) {
+    const on = isSel(it), online = driveOnline(it.d);
+    return `<div class="card ${on ? 'sel' : ''}" data-di="${idx}" title="${esc(it.d + ': ' + it.p)}">
+      <div class="th" ${online ? `data-dthumb="${idx}"` : ''}>${esc(it.e.toUpperCase())}${online ? '' : ' · drive not connected'}</div>
+      <span class="ck" data-ck="1">${on ? '✓' : ''}</span>
+      <span class="drv ${online ? '' : 'off'}">${esc(it.d)}</span>
+      <div class="meta"><div class="nm">${esc(it.name)}</div>
+      <div class="sub"><span>${fmt(it.s)}</span><span>${fdate(it.m)}</span></div>
+      <div class="sub"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(it.dir || '/')}</span></div>
+      <div class="sub" data-hash="${idx}"></div></div></div>`;
+  }
+  function refreshDupSummary(wasted) {
+    if (wasted === undefined) wasted = dupGroups.reduce((a, g) => a + g.wasted, 0);
+    const per = new Map();
+    for (const g of dupGroups) for (const it of g.items) if (isSel(it)) { const p = per.get(it.d) || { n: 0, s: 0 }; p.n++; p.s += it.s; per.set(it.d, p); }
+    const sel = [...per.entries()];
+    $('#dupSummary').innerHTML = `<span><b>${dupGroups.length.toLocaleString()}</b> groups · up to <b>${fmt(wasted)}</b> reclaimable</span>` +
+      (sel.length ? '<span>Selected here:</span>' + sel.map(([d, p]) => `<span><b>${p.n}</b> on ${esc(d)} (${fmt(p.s)}) <button class="linkbtn" data-opendrive="${esc(d)}">Open to export</button></span>`).join('') : '');
+  }
+  function refreshDupSel() {
+    document.querySelectorAll('#dupBody [data-di]').forEach(el => {
+      const it = dupFlat[+el.dataset.di]; if (!it) return;
+      const on = isSel(it);
+      el.classList.toggle('sel', on);
+      el.querySelector('[data-ck]').textContent = on ? '✓' : '';
+    });
+    refreshDupSummary();
+  }
+  let dupIO = null;
+  function observeDupThumbs() {
+    if (!dupIO) dupIO = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return;
+      const el = e.target; dupIO.unobserve(el);
+      const it = dupFlat[+el.dataset.dthumb]; if (!it) return;
+      const img = new Image(); img.alt = ''; img.decoding = 'async';
+      img.onload = () => { el.textContent = ''; el.appendChild(img); };
+      img.onerror = () => { el.textContent += ' · no preview'; };
+      img.src = thumbUrl(it.p, it.d);
+    }), { root: $('#dupView'), rootMargin: '300px' });
+    document.querySelectorAll('#dupBody [data-dthumb]').forEach(el => dupIO.observe(el));
+  }
+  async function checkGroup(gi) {
+    const g = dupGroups[gi]; const res = document.querySelector(`[data-gres="${gi}"]`);
+    res.textContent = 'Checking…';
+    const start = dupFlat.indexOf(g.items[0]);
+    const hashes = await Promise.all(g.items.map(it => driveOnline(it.d)
+      ? fetch(`/api/qhash?d=${encodeURIComponent(it.d)}&p=${encodeURIComponent(it.p)}`).then(r => r.json()).then(j => j.hash || null).catch(() => null)
+      : Promise.resolve(null)));
+    const count = new Map(); hashes.forEach(h => h && count.set(h, (count.get(h) || 0) + 1));
+    const top = [...count.entries()].sort((a, b) => b[1] - a[1])[0];
+    g.items.forEach((it, j) => {
+      const el = document.querySelector(`[data-hash="${start + j}"]`); if (!el) return;
+      const h = hashes[j];
+      el.innerHTML = !h ? '<span>not checked (drive not connected)</span>' : (top && h === top[0] && top[1] > 1) ? '<span class="hashok">✓ identical</span>' : '<span class="hashbad">✗ different content</span>';
+    });
+    const checked = hashes.filter(Boolean).length;
+    if (checked === g.items.length) verified.set(g.key, count.size === 1);
+    if (verified.get(g.key) === true) res.closest('.group').querySelectorAll('[data-gkeep]').forEach(b => { b.disabled = false; b.removeAttribute('title'); });
+    res.innerHTML = checked < 2 ? 'Need 2+ connected copies to compare'
+      : checked < g.items.length ? (count.size === 1 ? 'Connected copies identical — connect the other drive to verify all' : '<span class="hashbad">Contents differ — check before deleting</span>')
+      : count.size === 1 ? '<span class="hashok">Verified identical</span>' : '<span class="hashbad">Contents differ — not copies</span>';
+    return verified.get(g.key);
+  }
+  function keepOn(g, drive) {
+    const keep = g.items.find(x => x.d === drive) || g.items[0];   // largest copy on that drive
+    g.items.forEach(x => setSel(x, x !== keep));
+  }
+  $('#dupBody').addEventListener('click', e => {
+    const k = e.target.closest('[data-gkeep]'); if (k) { keepOn(dupGroups[+k.dataset.gkeep], k.dataset.drive); afterSelChange(); return; }
+    const c = e.target.closest('[data-gcheck]'); if (c) { checkGroup(+c.dataset.gcheck); return; }
+    if (e.target.id === 'dupMore') { dupState.limit += 200; renderDups(); return; }
+    const el = e.target.closest('[data-di]'); if (!el) return;
+    const idx = +el.dataset.di, it = dupFlat[idx];
+    if (e.target.closest('[data-ck]') || e.metaKey || e.ctrlKey || e.shiftKey) { setSel(it, !isSel(it)); afterSelChange(); return; }
+    openViewer(idx, dupFlat);
+  });
+  $('#dupSummary').addEventListener('click', e => { const b = e.target.closest('[data-opendrive]'); if (b) { $('#dupView').classList.remove('open'); openDrive(b.dataset.opendrive); } });
+  $('#dupKeepAll').onclick = () => {
+    const drive = $('#dupKeep').value; let n = 0;
+    let skipped = 0;
+    dupGroups.forEach(g => {
+      if (!g.drives.includes(drive)) return;
+      if (g.needsCheck && verified.get(g.key) !== true) { skipped++; return; }
+      keepOn(g, drive); n++;
+    });
+    afterSelChange();
+    toast(`Kept copies on ${drive} in ${n} groups; selected the rest` + (skipped ? ` · skipped ${skipped} unverified groups` : ''));
+  };
+  for (const [id, key] of [['#dupMatch', 'match'], ['#dupKind', 'kind']])
+    $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; dupState[key] = b.dataset.v; $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); dupState.limit = 200; renderDups(); });
+  $('#dupCross').onchange = e => { dupState.cross = e.target.checked; dupState.limit = 200; renderDups(); };
+  $('#dupCheckAll').onclick = async () => {
+    const todo = dupGroups.slice(0, dupState.limit).map((g, gi) => gi)
+      .filter(gi => dupGroups[gi].items.filter(it => driveOnline(it.d)).length >= 2 && !verified.has(dupGroups[gi].key));
+    if (!todo.length) { toast('Nothing to check — connect at least two drives that hold copies'); return; }
+    const b = $('#dupCheckAll'); b.disabled = true;
+    let same = 0, diff = 0;
+    for (let i = 0; i < todo.length; i++) {
+      b.textContent = `Checking ${i + 1}/${todo.length}…`;
+      const r = await checkGroup(todo[i]);
+      if (r === true) same++; else if (r === false) diff++;
+    }
+    b.disabled = false; b.textContent = 'Check all contents';
+    toast(`Checked ${todo.length} groups: ${same} identical, ${diff} different`);
+  };
+  $('#dupBtn').onclick = () => { if ($('#dupView').classList.contains('open')) { $('#dupView').classList.remove('open'); if (!DATA) showDrives(); } else openDups(); };
+
+  // ---------- controls ----------
+  function seg(id, key, after) {
+    $(id).addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return;
+      state[key] = b.dataset.v; syncControls(); saveUI(); if (after) after(); render();
+    });
+  }
+  seg('#kindSeg', 'kind', buildTree);
+  seg('#modeSeg', 'mode');
+  seg('#viewSeg', 'view');
+  $('#sort').onchange = e => { state.sort = e.target.value; saveUI(); render(); };
+  $('#minSize').onchange = e => { state.minSize = +e.target.value; saveUI(); buildTree(); render(); };
+  let qt; $('#q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { state.q = e.target.value; render(); }, 180); };
+  $('#selView').onclick = () => {
+    if (!shown.length) return;
+    const all = shown.every(it => selected.has(it.p));
+    shown.forEach(it => all ? selected.delete(it.p) : selected.add(it.p));
+    save(); refreshSel(); toast(all ? `Unselected ${shown.length} files` : `Selected ${shown.length} files`);
+  };
+  $('#clearBtn').onclick = () => {
+    if (!confirm(`Clear all ${selected.size} selected files? (Nothing is deleted — this only empties the selection.)`)) return;
+    selected.clear(); save(); refreshSel(); if (state.mode === 'selected') render();
+  };
+
+  // ---------- review ----------
+  function closeAll() { document.querySelectorAll('#reviewModal, #howModal').forEach(m => m.classList.remove('open')); $('#exportMenu').classList.remove('open'); }
+  function openReview() {
+    const items = [...selected].map(p => BYPATH.get(p)).filter(Boolean).sort((a, b) => a.lc < b.lc ? -1 : 1);
+    const byDir = new Map(); items.forEach(it => { if (!byDir.has(it.dir)) byDir.set(it.dir, []); byDir.get(it.dir).push(it); });
+    const tot = items.reduce((a, x) => a + x.s, 0);
+    $('#rvTitle').textContent = `Review: ${items.length.toLocaleString()} files · ${fmt(tot)}`;
+    $('#rvBody').innerHTML = [...byDir.entries()].map(([d, arr]) =>
+      `<div class="rv-folder">${esc(d || '/')} <span style="color:var(--muted);font-weight:400">(${arr.length} · ${fmt(arr.reduce((a, x) => a + x.s, 0))})</span></div>` +
+      arr.map(it => `<div class="rv-item"><span class="nm" title="${esc(it.p)}">${esc(it.name)}</span><span class="num">${fmt(it.s)}</span><button class="linkbtn" data-unsel="${esc(it.p)}">Remove</button></div>`).join('')
+    ).join('');
+    $('#reviewModal').classList.add('open');
+  }
+  $('#reviewBtn').onclick = openReview;
+  $('#rvClose').onclick = closeAll;
+  $('#rvBody').addEventListener('click', e => {
+    const b = e.target.closest('[data-unsel]'); if (!b) return;
+    selected.delete(b.dataset.unsel); save(); refreshSel();
+    b.closest('.rv-item').remove();
+    if (!selected.size) closeAll();
+  });
+  document.querySelectorAll('.modal').forEach(m => m.addEventListener('click', e => { if (e.target === m && m.id !== 'viewerModal') closeAll(); }));
+
+  // ---------- export ----------
+  $('#exportBtn').onclick = e => { e.stopPropagation(); $('#exportMenu').classList.toggle('open'); };
+  document.addEventListener('click', e => { if (!e.target.closest('.menu')) $('#exportMenu').classList.remove('open'); });
+  $('#exportMenu').addEventListener('click', e => {
+    const b = e.target.closest('[data-x]'); if (!b) return;
+    $('#exportMenu').classList.remove('open');
+    doExport(b.dataset.x);
+  });
+
+  function download(name, text, type) {
+    const blob = new Blob([text], { type });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const stamp = () => new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+  const psq = s => "'" + s.replace(/['\u2018\u2019\u201A\u201B]/g, m => m + m) + "'";
+  const shq = s => "'" + s.replace(/'/g, "'\\''") + "'";
+
+  function doExport(kind) {
+    const items = [...selected].map(p => BYPATH.get(p)).filter(Boolean).sort((a, b) => a.lc < b.lc ? -1 : 1);
+    if (!items.length) return;
+    const tot = items.reduce((a, x) => a + x.s, 0);
+    const label = DATA.label;
+    const head = `Generated by Media Cleanup on ${new Date().toLocaleString()}\n${items.length} files, ${fmt(tot)}, drive "${label}"`;
+    if (kind === 'json') {
+      download(`selection-${stamp()}.json`, JSON.stringify({ drive: DATA.drive, label, created: new Date().toISOString(), paths: items.map(x => x.p) }, null, 1), 'application/json');
+      return toast('Selection saved');
+    }
+    if (kind === 'txt') {
+      download(`delete-list-${stamp()}.txt`, items.map(x => DATA.drive.replace(/\/$/, '') + '/' + x.p).join('\n') + '\n', 'text/plain');
+      return toast('File list exported');
+    }
+    if (kind === 'ps1') {
+      const lines = items.map(x => '  ' + psq(x.p.replace(/\//g, '\\'))).join(",\n");
+      const ps = `\ufeff# ${head.replace(/\n/g, '\n# ')}
+#
+# Sends the files below to the Recycle Bin (restorable). Nothing is permanently deleted.
+# Run:   powershell -ExecutionPolicy Bypass -File "<this file>.ps1"
+# Dry run (list only, deletes nothing):  add  -DryRun
+# Drive letter is found by volume label "${label}". Override with  -Drive E:
+
+param([string]$Drive = "", [switch]$DryRun)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName Microsoft.VisualBasic
+
+if (-not $Drive) {
+  $vol = Get-Volume -FileSystemLabel ${psq(label)} -ErrorAction SilentlyContinue | Where-Object DriveLetter | Select-Object -First 1
+  if (-not $vol) { Write-Host "Drive '${label.replace(/'/g, "''")}' not found. Plug it in, or run with -Drive E:" -ForegroundColor Red; exit 1 }
+  $Drive = "$($vol.DriveLetter):"
+}
+$Drive = $Drive.TrimEnd('\\', ':') + ':'
+
+$files = @(
+${lines}
+)
+
+$present = @(); $missing = @(); $bytes = 0
+foreach ($f in $files) {
+  $p = Join-Path $Drive $f
+  if (Test-Path -LiteralPath $p -PathType Leaf) { $present += $p; $bytes += (Get-Item -LiteralPath $p).Length } else { $missing += $p }
+}
+Write-Host ""
+Write-Host ("Drive {0}  -  {1} files found ({2:N1} GB), {3} missing" -f $Drive, $present.Count, ($bytes / 1GB), $missing.Count) -ForegroundColor Cyan
+if ($DryRun) { $present | ForEach-Object { Write-Host "  would recycle: $_" }; $missing | ForEach-Object { Write-Host "  missing: $_" -ForegroundColor DarkYellow }; exit 0 }
+if ($present.Count -eq 0) { Write-Host "Nothing to do."; exit 0 }
+
+$answer = Read-Host "Type YES to send $($present.Count) files to the Recycle Bin"
+if ($answer -cne 'YES') { Write-Host "Cancelled. Nothing was changed."; exit 0 }
+
+$ok = 0; $fail = @()
+foreach ($p in $present) {
+  try {
+    [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($p, 'OnlyErrorDialogs', 'SendToRecycleBin')
+    $ok++
+    Write-Progress -Activity "Recycling" -Status $p -PercentComplete (100 * $ok / $present.Count)
+  } catch { $fail += "$p  ->  $($_.Exception.Message)" }
+}
+Write-Progress -Activity "Recycling" -Completed
+Write-Host "Done: $ok recycled, $($fail.Count) failed, $($missing.Count) were already missing." -ForegroundColor Green
+$fail | ForEach-Object { Write-Host "  FAILED: $_" -ForegroundColor Red }
+Write-Host "Files are in the Recycle Bin. Empty it to actually free the space."
+`;
+      download(`cleanup-${label}-${stamp()}.ps1`, ps, 'text/plain');
+      showHow('ps1', items.length, tot);
+      return;
+    }
+    if (kind === 'sh') {
+      const sh = `#!/bin/bash
+# ${head.replace(/\n/g, '\n# ')}
+#
+# Moves the files below to the Trash using Finder (restorable).
+# Needs the drive to be WRITABLE (e.g. a working NTFS driver). Run:  bash "this-file.sh"
+# Dry run:  bash "this-file.sh" --dry-run      Different mount point:  DRIVE=/Volumes/X bash "this-file.sh"
+
+DRIVE="\${DRIVE:-${DATA.drive.replace(/"/g, '\\"')}}"
+DRY=0; [ "$1" = "--dry-run" ] && DRY=1
+
+files=(
+${items.map(x => '  ' + shq(x.p)).join('\n')}
+)
+
+[ -d "$DRIVE" ] || { echo "Drive not found at $DRIVE"; exit 1; }
+if [ $DRY -eq 0 ] && [ ! -w "$DRIVE" ]; then echo "$DRIVE is read-only. Install/enable an NTFS driver first, or use the Windows script."; exit 1; fi
+
+present=(); missing=0
+for f in "\${files[@]}"; do
+  if [ -f "$DRIVE/$f" ]; then present+=("$DRIVE/$f"); else missing=$((missing+1)); [ $DRY -eq 1 ] && echo "  missing: $f"; fi
+done
+echo "\${#present[@]} files found, $missing missing."
+if [ $DRY -eq 1 ]; then printf '  would trash: %s\\n' "\${present[@]}"; exit 0; fi
+[ \${#present[@]} -eq 0 ] && { echo "Nothing to do."; exit 0; }
+
+read -r -p "Type YES to move \${#present[@]} files to the Trash: " ans
+[ "$ans" = "YES" ] || { echo "Cancelled. Nothing was changed."; exit 0; }
+
+ok=0; fail=0
+for p in "\${present[@]}"; do
+  if osascript -e 'on run argv' -e 'tell application "Finder" to delete (POSIX file (item 1 of argv) as alias)' -e 'end run' "$p" >/dev/null 2>&1; then
+    ok=$((ok+1)); printf '\\r%d/%d' "$ok" "\${#present[@]}"
+  else
+    fail=$((fail+1)); echo; echo "FAILED: $p"
+  fi
+done
+echo; echo "Done: $ok moved to Trash, $fail failed. Empty the Trash to free the space."
+`;
+      download(`cleanup-${label}-${stamp()}.sh`, sh, 'text/plain');
+      showHow('sh', items.length, tot);
+    }
+  }
+
+  function showHow(kind, n, tot) {
+    const ro = info.online && !info.writable;
+    $('#howTitle').textContent = kind === 'ps1' ? 'Windows script downloaded' : 'Mac script downloaded';
+    $('#howBody').innerHTML = kind === 'ps1' ? `
+      <p>The script will send <b>${n.toLocaleString()} files (${fmt(tot)})</b> to the Recycle Bin. Nothing is permanently deleted until you empty it.</p>
+      <div class="note"><b>1.</b> Copy the <code>.ps1</code> file to the Windows PC and plug in the drive.<br>
+      <b>2.</b> Preview first (deletes nothing):<br><code>powershell -ExecutionPolicy Bypass -File cleanup-….ps1 -DryRun</code><br>
+      <b>3.</b> Run it for real — it asks you to type <code>YES</code>:<br><code>powershell -ExecutionPolicy Bypass -File cleanup-….ps1</code><br>
+      <b>4.</b> Empty the Recycle Bin to free the space.</div>
+      <p style="color:var(--muted);font-size:13px">It finds the drive by its label "${esc(DATA.label)}". If Windows gives it another letter or label, add <code>-Drive E:</code>.</p>` : `
+      <p>The script moves <b>${n.toLocaleString()} files (${fmt(tot)})</b> to the Trash via Finder.</p>
+      ${ro ? '<div class="note" style="color:var(--danger)">The drive is currently <b>read-only</b>, so this script will refuse to run until an NTFS write driver is working. Use the Windows script instead if that is not possible.</div>' : ''}
+      <div class="note">Preview: <code>bash cleanup-….sh --dry-run</code><br>Run (asks you to type <code>YES</code>): <code>bash cleanup-….sh</code></div>`;
+    $('#howModal').classList.add('open');
+  }
+  $('#howClose').onclick = closeAll;
+
+  // ---------- load selection ----------
+  $('#loadBtn').onclick = () => $('#loadFile').click();
+  $('#loadFile').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const j = JSON.parse(await f.text());
+      const paths = Array.isArray(j) ? j : j.paths;
+      let n = 0, miss = 0;
+      paths.forEach(p => BYPATH.has(p) ? (selected.add(p), n++) : miss++);
+      save(); refreshSel(); if (state.mode === 'selected') render();
+      toast(`Loaded ${n} files${miss ? `, ${miss} not found on drive` : ''}`);
+    } catch { toast('Could not read that file'); }
+    e.target.value = '';
+  };
+
+  init().catch(err => { $('#content').innerHTML = `<div class="empty">Could not load data.json — run <code>python3 scan.py</code> first.<br>${esc(String(err))}</div>`; });
+})();
+</script>
+</body>
+</html>
