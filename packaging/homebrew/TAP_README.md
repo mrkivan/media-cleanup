@@ -1,6 +1,6 @@
 # Tech Next Masters Homebrew Tap
 
-macOS apps by [Tech Next Masters](https://tnm-landing.vercel.app).
+macOS apps by Tech Next Masters.
 
 ```bash
 brew install --cask mrkivan/tap/media-cleanup

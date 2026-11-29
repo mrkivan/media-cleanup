@@ -152,7 +152,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         help.addItem(withTitle: "WhatsApp Support…", action: #selector(whatsappSupport), keyEquivalent: "")
         help.addItem(.separator())
         help.addItem(withTitle: "Media Cleanup on GitHub", action: #selector(openRepo), keyEquivalent: "")
-        help.addItem(withTitle: "Tech Next Masters Website", action: #selector(openWebsite), keyEquivalent: "")
         helpItem.submenu = help
         NSApp.helpMenu = help
         NSApp.mainMenu = main
@@ -164,13 +163,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     static let supportEmail = "technextmaster@gmail.com"
     static let whatsapp = "https://wa.me/8801920820604"
     static let repo = "https://github.com/mrkivan/media-cleanup"
-    static let website = "https://tnm-landing.vercel.app"
 
     @objc func showAbout() {
         let credits = NSMutableAttributedString(string: "Free and open source (MIT) · by Tech Next Masters\n\n",
             attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
         for (label, url) in [("Email support", "mailto:\(Self.supportEmail)"), ("WhatsApp +880 1920-820604", Self.whatsapp),
-                             ("GitHub", Self.repo), ("Website", Self.website)] {
+                             ("GitHub", Self.repo)] {
             credits.append(NSAttributedString(string: label, attributes: [.link: URL(string: url)!, .font: NSFont.systemFont(ofSize: 11)]))
             credits.append(NSAttributedString(string: "   "))
         }
@@ -186,7 +184,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
     @objc func whatsappSupport() { NSWorkspace.shared.open(URL(string: Self.whatsapp)!) }
     @objc func openRepo() { NSWorkspace.shared.open(URL(string: Self.repo)!) }
-    @objc func openWebsite() { NSWorkspace.shared.open(URL(string: Self.website)!) }
     @objc func openInBrowser() {
         if let n = port { NSWorkspace.shared.open(URL(string: "http://127.0.0.1:\(n)/")!) }
     }

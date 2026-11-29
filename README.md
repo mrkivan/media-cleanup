@@ -90,7 +90,6 @@ Your scans and thumbnails are stored in `~/Library/Application Support/Media Cle
 - Email: [technextmaster@gmail.com](mailto:technextmaster@gmail.com)
 - WhatsApp: [+880 1920-820604](https://wa.me/8801920820604)
 - Issues: [github.com/mrkivan/media-cleanup/issues](https://github.com/mrkivan/media-cleanup/issues)
-- Website: [tnm-landing.vercel.app](https://tnm-landing.vercel.app)
 
 ## License
 
